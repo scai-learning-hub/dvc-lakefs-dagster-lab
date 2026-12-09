@@ -68,8 +68,8 @@ git checkout level-2
 
 ```bash
 # Clone this repo
-git clone https://github.com/scai-learning-hub/mlops-learning-hub.git
-cd mlops-learning-hub
+git clone https://github.com/scai-learning-hub/dvc-lakefs-dagster-lab.git
+cd dvc-lakefs-dagster-lab
 
 # Start with Level 1
 git checkout level-1
