@@ -3,14 +3,19 @@
 # Copy-paste ready commands. Follow top to bottom.
 # ============================================================
 
+# ============================================================
+# SECTION 1: SETUP
+# ============================================================
+
 # --- 1. Install dependencies ---
 pip install -r requirements.txt
 
 # --- 2. Create .env from template ---
 copy .env.example .env
 # Edit .env: enable MLFLOW_ENABLED=true, LAKEFS_SYNC_ENABLED=true
+# Also set GITHUB_REPO_URL and GITHUB_TOKEN for auto push
 
-# --- 3. Start full Docker stack ---
+# --- 3. Start full Docker stack (MinIO + lakeFS + MLflow) ---
 docker compose -f docker/compose.full.yml --env-file .env up -d
 docker compose -f docker/compose.full.yml ps
 
@@ -29,40 +34,192 @@ dvc metrics show
 # --- 7. Sync to lakeFS manually (first time) ---
 python scripts/sync_version.py --tag v1
 
-# --- 8. Start Dagster ---
+
+# ============================================================
+# SECTION 2: GIT + GITHUB SETUP
+# ============================================================
+
+# --- 8. Migrate Git remote to GitHub ---
+python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/mlops-learning-hub.git
+
+# --- 9. Push all branches and tags to GitHub ---
+python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/mlops-learning-hub.git --push
+
+# --- 10. Verify Git remotes ---
+git remote -v
+# Should show:
+#   origin   https://github.com/scai-learning-hub/mlops-learning-hub.git
+#   dagshub  https://dagshub.com/dwivediavivek/august_demo_dagster.git (reference)
+
+# --- 11. List all Git tags ---
+git tag
+git log --oneline --decorate -10
+
+
+# ============================================================
+# SECTION 3: DAGSTER AUTOMATION
+# ============================================================
+
+# --- 12. Start Dagster ---
 # Run in a separate terminal:
-# dagster dev -f orchestration/pipeline.py -p 3000
+dagster dev -f orchestration/pipeline.py -p 3000
 # Open http://localhost:3000
 
-# --- 9. Launch pipeline via Dagster UI ---
-# http://localhost:3000 → Overview → dvc_pipeline_job → Launch Run
+# --- 13. Launch pipeline via Dagster UI ---
+# http://localhost:3000 -> Overview -> dvc_pipeline_job -> Launch Run
 
-# --- 10. View all UIs ---
-# Dagster:  http://localhost:3000  (pipeline runs)
-# lakeFS:   http://localhost:8000  (dataset versions)
-# MLflow:   http://localhost:5000  (experiment metrics)
-# MinIO:    http://localhost:9001  (physical storage)
+# --- 14. View all UIs ---
+# Dagster:  http://localhost:3000  (pipeline runs, schedules, sensors)
+# lakeFS:   http://localhost:8000  (dataset versions, tags, CSV preview)
+# MLflow:   http://localhost:5000  (experiment runs, metrics, artifacts)
+# MinIO:    http://localhost:9001  (physical DVC hash objects)
 
-# --- 11. Trigger pipeline by changing params ---
+# --- 15. Trigger pipeline by changing params ---
 # Edit params.yaml (change n_samples or model params)
 # The params_change_sensor auto-triggers within 30 seconds
+notepad params.yaml
 
-# --- 12. Enable auto Git push (optional) ---
-# In .env: GIT_PUSH_ENABLED=true, GITHUB_REPO_URL=..., GITHUB_TOKEN=...
+# --- 16. Enable auto Git push (optional) ---
+# In .env set:
+#   GIT_PUSH_ENABLED=true
+#   GITHUB_REPO_URL=https://github.com/scai-learning-hub/mlops-learning-hub.git
+#   GITHUB_TOKEN=ghp_yourtoken
+# Then restart Dagster
 
-# --- 13. Retry lakeFS sync without rerunning training ---
+
+# ============================================================
+# SECTION 4: VERSION MANAGEMENT
+# ============================================================
+
+# --- 17. Create a new version manually ---
+dvc repro
+dvc push -r minio
+git add -A
+git reset .env
+git commit -m "v2: changed n_samples to 1000"
+git tag v2
 python scripts/sync_version.py --tag v2
 
-# --- 14. Run tests ---
+# --- 18. Push new version to GitHub ---
+git push origin main
+git push origin v2
+
+# --- 19. Create multiple versions (repeat as needed) ---
+# Change params, repro, push, commit, tag, sync:
+#   notepad params.yaml
+#   dvc repro
+#   dvc push -r minio
+#   git add -A
+#   git reset .env
+#   git commit -m "v3: description"
+#   git tag v3
+#   python scripts/sync_version.py --tag v3
+#   git push origin main
+#   git push origin v3
+
+# --- 20. Migrate all historical versions to lakeFS ---
+python scripts/migrate_history.py
+
+# --- 21. Retry lakeFS sync without rerunning training ---
+python scripts/sync_version.py --tag v2
+
+
+# ============================================================
+# SECTION 5: ROLLBACK
+# ============================================================
+
+# --- 22. List all available versions ---
+git tag
+git log --oneline --decorate -10
+
+# --- 23. Rollback to a specific version ---
+# Example: rollback to v2
+git checkout v2
+dvc checkout
+
+# Verify the data changed
+dvc metrics show
+
+# --- 24. Go back to latest version ---
+git checkout main
+dvc checkout
+
+# --- 25. View data at any version in lakeFS (no rollback needed) ---
+# Open http://localhost:8000
+# proj-1 -> Tags tab -> click v2 -> data/raw/dataset.csv
+# You see the data at v2 without changing your working tree
+
+
+# ============================================================
+# SECTION 6: BROWSE AND COMPARE IN lakeFS
+# ============================================================
+
+# --- 26. Browse dataset versions ---
+# http://localhost:8000 -> proj-1 -> Tags -> select version
+# Navigate: data/raw/dataset.csv or data/processed/train.csv
+
+# --- 27. Preview CSV with DuckDB ---
+# Click any CSV file in lakeFS
+# DuckDB query box appears: SELECT * FROM READ_CSV('lakefs://proj-1/v1/data/raw/dataset.csv', AUTO_DETECT = TRUE) LIMIT 20
+# Click Execute to run custom SQL
+
+# --- 28. Compare two versions ---
+# http://localhost:8000 -> proj-1 -> Compare tab
+# Select two tags (e.g., v1 vs v3) to see what changed
+
+# --- 29. Download a historical file ---
+# In lakeFS, click any file -> download button
+
+# --- 30. Check file metadata ---
+# In lakeFS, file listing shows: name, size, last modified
+# Click commit ID to see Git SHA metadata
+
+
+# ============================================================
+# SECTION 7: DVC COMMANDS REFERENCE
+# ============================================================
+
+# --- 31. DVC pipeline status ---
+dvc status
+
+# --- 32. DVC remote status (check MinIO sync) ---
+dvc status -c -r minio
+
+# --- 33. DVC metrics ---
+dvc metrics show
+
+# --- 34. DVC diff between versions ---
+dvc diff v1 v3
+
+# --- 35. DVC pull from MinIO ---
+dvc pull -r minio
+
+# --- 36. DVC push to MinIO ---
+dvc push -r minio
+
+# --- 37. List DVC remotes ---
+dvc remote list
+
+
+# ============================================================
+# SECTION 8: TESTING AND VERIFICATION
+# ============================================================
+
+# --- 38. Run tests ---
 pytest tests/ -v
 
-# --- 15. Verify setup ---
+# --- 39. Verify complete setup ---
 python scripts/verify_setup.py
 
-# --- 16. Shutdown ---
+
+# ============================================================
+# SECTION 9: SHUTDOWN
+# ============================================================
+
+# --- 40. Stop everything ---
 # Ctrl+C in Dagster terminal
 docker compose -f docker/compose.full.yml down
-# Do NOT use "down -v"
+# Do NOT use "down -v" — it destroys persistent data
 
 
 # ============================================================
@@ -75,3 +232,4 @@ docker compose -f docker/compose.full.yml down
 # 5. python scripts/init_project.py --project proj-1-s3
 # 6. python scripts/migrate_history.py
 # 7. dvc status -c -r s3 && dvc pull -r s3
+# Pipeline (dvc repro + Dagster) works identically — only storage changed.
