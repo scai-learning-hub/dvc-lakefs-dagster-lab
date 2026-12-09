@@ -92,7 +92,7 @@ LAKECTL_SERVER_ENDPOINT_URL=http://localhost:8000
 LAKECTL_CREDENTIALS_ACCESS_KEY_ID=AKIAIOSFOLKFSSAMPLES
 LAKECTL_CREDENTIALS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
 LAKEFS_REPOSITORY=proj-1
-GITHUB_REPO_URL=https://github.com/scai-learning-hub/mlops-learning-hub.git
+GITHUB_REPO_URL=https://github.com/scai-learning-hub/dvc-lakefs-dagster-lab.git
 GITHUB_TOKEN=ghp_yourtoken
 ```
 
@@ -137,13 +137,13 @@ python scripts/sync_version.py --tag v1
 ### Step 8: Migrate Git Remote to GitHub
 
 ```bash
-python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/mlops-learning-hub.git
+python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/dvc-lakefs-dagster-lab.git
 ```
 
 ### Step 9: Push All Branches and Tags
 
 ```bash
-python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/mlops-learning-hub.git --push
+python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/dvc-lakefs-dagster-lab.git --push
 ```
 
 This pushes:
@@ -264,7 +264,7 @@ In `.env`:
 
 ```env
 GIT_PUSH_ENABLED=true
-GITHUB_REPO_URL=https://github.com/scai-learning-hub/mlops-learning-hub.git
+GITHUB_REPO_URL=https://github.com/scai-learning-hub/dvc-lakefs-dagster-lab.git
 GITHUB_TOKEN=ghp_yourtoken
 ```
 

@@ -40,15 +40,15 @@ python scripts/sync_version.py --tag v1
 # ============================================================
 
 # --- 8. Migrate Git remote to GitHub ---
-python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/mlops-learning-hub.git
+python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/dvc-lakefs-dagster-lab.git
 
 # --- 9. Push all branches and tags to GitHub ---
-python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/mlops-learning-hub.git --push
+python scripts/migrate_git_remote.py --github-url https://github.com/scai-learning-hub/dvc-lakefs-dagster-lab.git --push
 
 # --- 10. Verify Git remotes ---
 git remote -v
 # Should show:
-#   origin   https://github.com/scai-learning-hub/mlops-learning-hub.git
+#   origin   https://github.com/scai-learning-hub/dvc-lakefs-dagster-lab.git
 #   dagshub  https://dagshub.com/dwivediavivek/august_demo_dagster.git (reference)
 
 # --- 11. List all Git tags ---
@@ -82,7 +82,7 @@ notepad params.yaml
 # --- 16. Enable auto Git push (optional) ---
 # In .env set:
 #   GIT_PUSH_ENABLED=true
-#   GITHUB_REPO_URL=https://github.com/scai-learning-hub/mlops-learning-hub.git
+#   GITHUB_REPO_URL=https://github.com/scai-learning-hub/dvc-lakefs-dagster-lab.git
 #   GITHUB_TOKEN=ghp_yourtoken
 # Then restart Dagster
 
