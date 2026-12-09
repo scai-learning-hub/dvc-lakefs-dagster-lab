@@ -1,5 +1,5 @@
 # ============================================================
-# MLOps Lab Level 1 — DVC + lakeFS (No Dagster, No MLflow)
+# MLOps Lab Level 2 — Full Stack (DVC + lakeFS + Dagster + MLflow)
 # Copy-paste ready commands. Follow top to bottom.
 # ============================================================
 
@@ -8,71 +8,70 @@ pip install -r requirements.txt
 
 # --- 2. Create .env from template ---
 copy .env.example .env
-# Edit .env: set MINIO creds, LAKEFS creds, STORAGE_BACKEND=minio
+# Edit .env: enable MLFLOW_ENABLED=true, LAKEFS_SYNC_ENABLED=true
 
-# --- 3. Start Docker (MinIO + lakeFS) ---
-docker compose -f docker/compose.lakefs.yml --env-file .env up -d
-docker compose -f docker/compose.lakefs.yml ps
+# --- 3. Start full Docker stack ---
+docker compose -f docker/compose.full.yml --env-file .env up -d
+docker compose -f docker/compose.full.yml ps
 
 # --- 4. Create lakeFS admin (first time only) ---
 docker exec mlops-lakefs lakefs superuser -c /home/lakefs/.lakefs.yaml --user-name admin --access-key-id AKIAIOSFOLKFSSAMPLES --secret-access-key "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 
-# --- 5. Configure DVC storage ---
+# --- 5. Configure storage and init lakeFS ---
 python scripts/configure_storage.py --backend minio
-
-# --- 6. Run the DVC pipeline ---
-dvc repro
-dvc status
-dvc metrics show
-dvc push -r minio
-
-# --- 7. Initialize lakeFS project ---
 python scripts/init_project.py --project proj-1
 
-# --- 8. Sync version to lakeFS ---
-python scripts/sync_version.py --tag v1
-
-# --- 9. Browse in lakeFS ---
-# Open http://localhost:8000
-# Login: AKIAIOSFOLKFSSAMPLES / wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
-
-# --- 10. Create more versions ---
-# Edit params.yaml (change n_samples)
+# --- 6. Run pipeline manually (first time) ---
 dvc repro
 dvc push -r minio
-git add -A
-git reset .env
-git commit -m "v2: changed n_samples"
-git tag v2
+dvc metrics show
+
+# --- 7. Sync to lakeFS manually (first time) ---
+python scripts/sync_version.py --tag v1
+
+# --- 8. Start Dagster ---
+# Run in a separate terminal:
+# dagster dev -f orchestration/pipeline.py -p 3000
+# Open http://localhost:3000
+
+# --- 9. Launch pipeline via Dagster UI ---
+# http://localhost:3000 → Overview → dvc_pipeline_job → Launch Run
+
+# --- 10. View all UIs ---
+# Dagster:  http://localhost:3000  (pipeline runs)
+# lakeFS:   http://localhost:8000  (dataset versions)
+# MLflow:   http://localhost:5000  (experiment metrics)
+# MinIO:    http://localhost:9001  (physical storage)
+
+# --- 11. Trigger pipeline by changing params ---
+# Edit params.yaml (change n_samples or model params)
+# The params_change_sensor auto-triggers within 30 seconds
+
+# --- 12. Enable auto Git push (optional) ---
+# In .env: GIT_PUSH_ENABLED=true, GITHUB_REPO_URL=..., GITHUB_TOKEN=...
+
+# --- 13. Retry lakeFS sync without rerunning training ---
 python scripts/sync_version.py --tag v2
 
-# --- 11. Migrate all history to lakeFS ---
-python scripts/migrate_history.py
-
-# --- 12. Browse historical versions ---
-# lakeFS UI → proj-1 → Tags → select version → data/raw/dataset.csv
-
-# --- 13. Compare versions in lakeFS ---
-# lakeFS UI → proj-1 → Compare tab → select two tags
-
-# --- 14. Migrate Git to GitHub (optional) ---
-python scripts/migrate_git_remote.py --github-url https://github.com/youruser/yourrepo.git
-python scripts/migrate_git_remote.py --github-url https://github.com/youruser/yourrepo.git --push
-
-# --- 15. Rollback ---
-git tag
-git checkout v1
-dvc checkout
-dvc metrics show
-git checkout main
-dvc checkout
-
-# --- 16. Run tests ---
+# --- 14. Run tests ---
 pytest tests/ -v
 
-# --- 17. Verify setup ---
+# --- 15. Verify setup ---
 python scripts/verify_setup.py
 
-# --- 18. Shutdown ---
-docker compose -f docker/compose.lakefs.yml down
+# --- 16. Shutdown ---
+# Ctrl+C in Dagster terminal
+docker compose -f docker/compose.full.yml down
 # Do NOT use "down -v"
+
+
+# ============================================================
+# ASSIGNMENT — Switch MinIO to AWS S3
+# ============================================================
+# 1. Set in .env: STORAGE_BACKEND=s3, DVC_REMOTE=s3, AWS creds, S3_BUCKET
+# 2. aws s3 mb s3://<your-bucket>
+# 3. python scripts/configure_storage.py --backend s3
+# 4. dvc push -r s3
+# 5. python scripts/init_project.py --project proj-1-s3
+# 6. python scripts/migrate_history.py
+# 7. dvc status -c -r s3 && dvc pull -r s3
